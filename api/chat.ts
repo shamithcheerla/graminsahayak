@@ -20,16 +20,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     nvidiaMessages.push(...messages);
 
     const payload = {
-        model: "qwen/qwen3.5-397b-a17b",
+        model: "nvidia/llama-3.1-nemotron-70b-instruct",
         messages: nvidiaMessages,
-        max_tokens: 16384,
+        max_tokens: 1024,
         temperature: 0.6,
         top_p: 0.95,
-        top_k: 20,
-        presence_penalty: 0,
-        repetition_penalty: 1,
         stream: true,
-        chat_template_kwargs: { enable_thinking: true },
     };
 
     try {
