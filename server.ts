@@ -1,3 +1,4 @@
+import dotenv from "dotenv";
 import express from "express";
 import cors from "cors";
 import { createServer as createViteServer } from "vite";
@@ -7,6 +8,9 @@ import { fileURLToPath } from "url";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+// Explicitly load .env from the same directory as this file
+dotenv.config({ path: path.join(__dirname, ".env") });
 
 const DB_FILE = path.join(__dirname, "db.json");
 
@@ -144,6 +148,10 @@ async function startServer() {
   const app = express();
   const PORT = 3000;
 
+  // Confirm env key loaded
+  const apiKeyLoaded = !!process.env.NVIDIA_API_KEY;
+  console.log(`[ENV] NVIDIA_API_KEY loaded: ${apiKeyLoaded}`);
+
   app.use(cors());
   app.use(express.json());
 
@@ -203,18 +211,18 @@ async function startServer() {
         const index = db.schemes.findIndex((s: any) => s.id === ext.id);
         if (index !== -1) {
           // Update existing
-          db.schemes[index] = { 
-            ...db.schemes[index], 
-            ...ext, 
-            lastUpdated: new Date().toISOString() 
+          db.schemes[index] = {
+            ...db.schemes[index],
+            ...ext,
+            lastUpdated: new Date().toISOString()
           };
           updatedCount++;
         } else {
           // Add new
-          db.schemes.push({ 
-            ...ext, 
-            viewCount: 0, 
-            lastUpdated: new Date().toISOString() 
+          db.schemes.push({
+            ...ext,
+            viewCount: 0,
+            lastUpdated: new Date().toISOString()
           });
           addedCount++;
         }
@@ -231,7 +239,7 @@ async function startServer() {
   app.post("/api/analytics/track", (req, res) => {
     const { type, schemeId, region, category } = req.body;
     const db = getDb();
-    
+
     const event = {
       type,
       schemeId,
@@ -281,6 +289,97 @@ async function startServer() {
     res.json(metrics);
   });
 
+  // 6. NVIDIA AI Chat Route
+  app.post("/api/chat", async (req, res) => {
+    const { messages, systemInstruction } = req.body;
+
+    const apiKey = process.env.NVIDIA_API_KEY;
+    if (!apiKey || apiKey === 'your_nvidia_api_key_here') {
+      res.status(500).json({ error: "NVIDIA_API_KEY is not configured in .env" });
+      return;
+    }
+
+    const nvidiaMessages = [];
+    if (systemInstruction) {
+      nvidiaMessages.push({ role: "system", content: systemInstruction });
+    }
+    nvidiaMessages.push(...messages);
+
+    const payload = {
+      model: "qwen/qwen3.5-397b-a17b",
+      messages: nvidiaMessages,
+      max_tokens: 16384,
+      temperature: 0.60,
+      top_p: 0.95,
+      top_k: 20,
+      presence_penalty: 0,
+      repetition_penalty: 1,
+      stream: true,
+      chat_template_kwargs: { enable_thinking: true },
+    };
+
+    try {
+      const nvidiaRes = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+          "Accept": "text/event-stream",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if (!nvidiaRes.ok) {
+        const errText = await nvidiaRes.text();
+        res.status(nvidiaRes.status).json({ error: `NVIDIA API error: ${errText}` });
+        return;
+      }
+
+      res.setHeader("Content-Type", "text/event-stream");
+      res.setHeader("Cache-Control", "no-cache");
+      res.setHeader("Connection", "keep-alive");
+
+      const reader = nvidiaRes.body!.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed || !trimmed.startsWith("data:")) continue;
+          const dataStr = trimmed.slice(5).trim();
+          if (dataStr === "[DONE]") {
+            res.write("data: [DONE]\n\n");
+            continue;
+          }
+          try {
+            const parsed = JSON.parse(dataStr);
+            const delta = parsed.choices?.[0]?.delta?.content;
+            if (delta !== undefined && delta !== null) {
+              res.write(`data: ${JSON.stringify({ content: delta })}\n\n`);
+            }
+          } catch (_) {
+            // skip unparseable lines
+          }
+        }
+      }
+      res.end();
+    } catch (error: any) {
+      if (!res.headersSent) {
+        res.status(500).json({ error: error.message || "Internal server error" });
+      } else {
+        res.end();
+      }
+    }
+  });
+
   // --- VITE MIDDLEWARE ---
   if (process.env.NODE_ENV !== "production") {
     const vite = await createViteServer({
@@ -296,7 +395,7 @@ async function startServer() {
   }
 
   app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Server running at http://0.0.0.0:${PORT}`);
+    console.log(`Server running at http://localhost:${PORT}`);
   });
 }
 

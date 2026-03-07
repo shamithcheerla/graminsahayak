@@ -44,7 +44,7 @@ const VoiceAssistant: React.FC<VoiceAssistantProps> = ({ language }) => {
       outputAudioContextRef.current = null;
     }
     sourcesRef.current.forEach(source => {
-      try { source.stop(); } catch (e) {}
+      try { source.stop(); } catch (e) { }
     });
     sourcesRef.current.clear();
     setIsActive(false);
@@ -55,7 +55,7 @@ const VoiceAssistant: React.FC<VoiceAssistantProps> = ({ language }) => {
     try {
       const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || '' });
       const response = await ai.models.generateContent({
-        model: 'gemini-3-flash-preview',
+        model: 'gemini-2.0-flash-lite',
         contents: `Identify the language of the text below. Is it ${language.name}?
         Return a JSON object with:
         - "detectedLanguage": the name of the original language (e.g., "English", "Hindi")
@@ -74,9 +74,9 @@ const VoiceAssistant: React.FC<VoiceAssistantProps> = ({ language }) => {
     try {
       setIsConnecting(true);
       setError(null);
-      
+
       const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || '' });
-      
+
       const inputCtx = new (window.AudioContext || (window as any).webkitAudioContext)({ sampleRate: 16000 });
       const outputCtx = new (window.AudioContext || (window as any).webkitAudioContext)({ sampleRate: 24000 });
       inputAudioContextRef.current = inputCtx;
@@ -145,7 +145,7 @@ const VoiceAssistant: React.FC<VoiceAssistantProps> = ({ language }) => {
 
             if (message.serverContent?.interrupted) {
               sourcesRef.current.forEach(s => {
-                try { s.stop(); } catch (e) {}
+                try { s.stop(); } catch (e) { }
               });
               sourcesRef.current.clear();
               nextStartTimeRef.current = 0;
@@ -163,7 +163,7 @@ const VoiceAssistant: React.FC<VoiceAssistantProps> = ({ language }) => {
                 return [...prev, { role: 'AI', text }];
               });
             }
-            
+
             if (message.serverContent?.outputTranscription) {
               const text = message.serverContent.outputTranscription.text;
               setTranscription(prev => {
@@ -203,8 +203,8 @@ const VoiceAssistant: React.FC<VoiceAssistantProps> = ({ language }) => {
                     }
                   }
                   if (lastIdx !== -1) {
-                    updated[lastIdx] = { 
-                      ...updated[lastIdx], 
+                    updated[lastIdx] = {
+                      ...updated[lastIdx],
                       detectedLanguage: result.detectedLanguage,
                       isTranslated: !result.isSameLanguage
                     };
@@ -248,7 +248,7 @@ const VoiceAssistant: React.FC<VoiceAssistantProps> = ({ language }) => {
   }, [stopSession]);
 
   return (
-    <motion.div 
+    <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       className="flex flex-col items-center justify-center p-8 bg-white rounded-[2.5rem] shadow-2xl border border-blue-100 max-w-3xl mx-auto min-h-[500px]"
@@ -256,7 +256,7 @@ const VoiceAssistant: React.FC<VoiceAssistantProps> = ({ language }) => {
       <div className="relative mb-10">
         <AnimatePresence>
           {isActive && (
-            <motion.div 
+            <motion.div
               initial={{ scale: 0.8, opacity: 0 }}
               animate={{ scale: 1.5, opacity: 0.1 }}
               exit={{ scale: 0.8, opacity: 0 }}
@@ -288,7 +288,7 @@ const VoiceAssistant: React.FC<VoiceAssistantProps> = ({ language }) => {
       </div>
 
       {error && (
-        <motion.div 
+        <motion.div
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
           className="bg-red-50 text-red-600 p-4 rounded-2xl mb-6 text-sm flex items-center gap-3 border border-red-100"
@@ -302,11 +302,10 @@ const VoiceAssistant: React.FC<VoiceAssistantProps> = ({ language }) => {
         <button
           onClick={isActive ? stopSession : startSession}
           disabled={isConnecting}
-          className={`flex-1 py-5 rounded-[1.5rem] font-bold text-xl shadow-xl transition-all flex items-center justify-center gap-3 active:scale-95 ${
-            isActive 
-              ? 'bg-red-500 hover:bg-red-600 text-white' 
-              : 'bg-blue-600 hover:bg-blue-700 text-white'
-          }`}
+          className={`flex-1 py-5 rounded-[1.5rem] font-bold text-xl shadow-xl transition-all flex items-center justify-center gap-3 active:scale-95 ${isActive
+            ? 'bg-red-500 hover:bg-red-600 text-white'
+            : 'bg-blue-600 hover:bg-blue-700 text-white'
+            }`}
         >
           {isConnecting ? (
             <>
@@ -333,14 +332,14 @@ const VoiceAssistant: React.FC<VoiceAssistantProps> = ({ language }) => {
             <MessageSquare className="w-4 h-4" />
             <h3 className="text-xs font-bold uppercase tracking-widest">{t.history}</h3>
           </div>
-          <button 
+          <button
             onClick={() => setTranscription([])}
             className="text-xs font-bold text-blue-600 hover:text-blue-800 transition-colors"
           >
             {t.clear.toUpperCase()}
           </button>
         </div>
-        
+
         <div className="bg-slate-50 rounded-[2rem] p-6 h-64 overflow-y-auto border border-slate-100 custom-scrollbar">
           {transcription.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-slate-300 gap-3">
@@ -350,20 +349,19 @@ const VoiceAssistant: React.FC<VoiceAssistantProps> = ({ language }) => {
           ) : (
             <div className="space-y-4">
               {transcription.map((line, idx) => (
-                <motion.div 
+                <motion.div
                   initial={{ opacity: 0, x: line.role === 'You' ? 10 : -10 }}
                   animate={{ opacity: 1, x: 0 }}
-                  key={idx} 
+                  key={idx}
                   className={`flex flex-col ${line.role === 'You' ? 'items-end' : 'items-start'}`}
                 >
                   <span className="text-[10px] font-bold text-slate-400 mb-1 uppercase tracking-tighter">
                     {line.role === 'You' ? 'You' : 'AI'}
                   </span>
-                  <div className={`max-w-[85%] p-4 rounded-2xl text-sm leading-relaxed shadow-sm whitespace-pre-wrap ${
-                    line.role === 'You' 
-                      ? 'bg-blue-600 text-white rounded-tr-none' 
-                      : 'bg-white text-slate-800 border border-slate-100 rounded-tl-none'
-                  }`}>
+                  <div className={`max-w-[85%] p-4 rounded-2xl text-sm leading-relaxed shadow-sm whitespace-pre-wrap ${line.role === 'You'
+                    ? 'bg-blue-600 text-white rounded-tr-none'
+                    : 'bg-white text-slate-800 border border-slate-100 rounded-tl-none'
+                    }`}>
                     {line.text}
                     {line.role === 'You' && line.isTranslated && (
                       <div className="mt-1 flex items-center gap-1 text-[9px] text-blue-200 font-bold uppercase">
