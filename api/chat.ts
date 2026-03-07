@@ -20,7 +20,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     nvidiaMessages.push(...messages);
 
     const payload = {
-        model: "nvidia/llama-3.1-nemotron-70b-instruct",
+        model: "meta/llama-3.1-8b-instruct",
         messages: nvidiaMessages,
         max_tokens: 1024,
         temperature: 0.6,
